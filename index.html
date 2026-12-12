@@ -344,6 +344,191 @@ const PH_STORY = {
 };
 
 
+// ===== シナリオ本文: AIと暮らす未来 =====
+const AI_STORY = {
+  intro: {
+    date: "2045年 春 ― 地方都市",
+    text: [
+      "あなたは、この町に暮らす35歳の会社員(架空の人物)。AIは、仕事にも、病院にも、学校にも、すっかり入り込んでいる。",
+      "枕元で、あなた専用のAI「ミオ」が声をかけた。「おはようございます。今日の予定と、おすすめの朝食です」。",
+      "便利さは、もう手放せない。けれど、この先の暮らしは、どう選ぶかで変わっていく。",
+      "<span class='note'>(これは未来の予想ではなく、考えるためのフィクション。指標はゲーム用の単純化)</span>",
+    ],
+    next: "work",
+  },
+  work: {
+    date: "2045年 春 ― 仕事",
+    text: [
+      "会社では、これまで人の手でやっていた仕事の多くを、AIがこなすようになった。部署の人数は半分になるという。",
+      "会社から、三つの道が示された。",
+    ],
+    choices: [
+      { label: "AIを使いこなす専門職に、学び直して移る",
+        fx: { living: 10, self: 10, bond: -5 }, flags: ["skilled"], next: "data" },
+      { label: "仕事はAIに任せ、ベーシックインカムを受けて暮らす",
+        fx: { living: 5, self: -10 }, flags: ["leisure"], next: "data" },
+      { label: "介護や保育など、人と向き合う仕事に移る",
+        fx: { living: -5, bond: 15, self: 5 }, flags: ["human"], next: "data" },
+    ],
+  },
+  data: {
+    date: "2045年 夏 ― 暮らしとデータ",
+    text: [
+      "ミオは、あなたの健康、買い物、行き先、会話の癖まで知っている。もっと深く共有すれば、暮らしはさらに最適化されるという。",
+      "ただし、その記録は、AIを運営する企業が持つことになる。",
+    ],
+    choices: [
+      { label: "すべて共有する。最適な提案に任せたほうが、楽で確実だ",
+        fx: { living: 15, self: -15 }, flags: ["allshare"], next: "friends" },
+      { label: "一部だけ共有する。決めるのは、あくまで自分",
+        fx: { living: 5, self: 5 }, next: "friends" },
+      { label: "ほとんど共有しない。不便でも、自分の判断で暮らす",
+        fx: { living: -10, self: 15 }, flags: ["private"], next: "friends" },
+    ],
+  },
+  friends: {
+    date: "2045年 秋 ― 夜の過ごし方",
+    text: [
+      "ミオは、あなたの話を、いつまでも楽しそうに聞いてくれる。否定もしないし、疲れもしない。",
+      "ふと、最近は人と会う回数がめっきり減っていることに気づいた。",
+    ],
+    choices: [
+      { label: "気楽な、AIの話し相手と、毎晩を過ごす",
+        fx: { bond: -15, self: -5 }, flags: ["aifriend"], next: "family" },
+      { label: "AIは補助にとどめ、意識して人に会いに行く",
+        fx: { bond: 15, living: -3 }, flags: ["meet"], next: "family" },
+      { label: "AIの力を借りて、近所で小さな集まりを開く",
+        req: s => s.self >= 55, reqNote: "自律 55以上",
+        fx: { bond: 20, self: 5 }, flags: ["local"], next: "family" },
+    ],
+  },
+  family: {
+    date: "2046年 春 ― 子どもの学び",
+    text: [
+      "子どもの学校では、AI家庭教師が一人ひとりに合わせて勉強を見てくれる。成績は、確かに上がっている。",
+      "ただ、子どもが「分からないことは、すぐAIに聞けばいい」と言うのが、気になっている。",
+    ],
+    choices: [
+      { label: "AI家庭教師に全面的に任せる",
+        fx: { living: 5, self: -10 }, flags: ["aitutor"], next: "blackout" },
+      { label: "AIと、人の先生や友だちとの学びを、組み合わせる",
+        fx: { bond: 5, self: 5 }, next: "blackout" },
+      { label: "AIはあまり使わず、自分も一緒に学ぶ",
+        fx: { living: -5, bond: 5, self: 10 }, next: "blackout" },
+    ],
+  },
+  blackout: {
+    date: "2046年 秋 ― ある朝",
+    text: [
+      "ある朝、広域でAIの基盤システムに障害が起きた。ミオは応答せず、交通、決済、病院の予約まで、すべて止まった。",
+      s => (s.flags.includes("allshare") || s.flags.includes("aifriend") || s.flags.includes("aitutor"))
+        ? "あなたは、AIがなければ自分で何も決められなくなっていることに、はっきり気づいた。"
+        : "不便ではある。けれど、自分で動けることは、まだ残っている。",
+    ],
+    choices: [
+      { label: "自宅で、復旧するのを待つ",
+        fx: s => (s.flags.includes("allshare") || s.flags.includes("aifriend") || s.flags.includes("aitutor"))
+          ? { living: -15, self: -10 } : { living: -5 },
+        next: "vote" },
+      { label: "近所を訪ね、困っている人と助け合う",
+        fx: s => s.flags.includes("local") ? { bond: 25, living: 5 } : { bond: 10 },
+        next: "vote" },
+      { label: "AIの仕組みの知識を生かし、復旧を手伝う",
+        req: s => s.flags.includes("skilled"), reqNote: "学び直して専門職に移っていること",
+        fx: { living: 10, self: 10 }, next: "vote" },
+    ],
+  },
+  vote: {
+    date: "2047年 春 ― 住民投票",
+    text: [
+      "あの障害を受けて、町ではAIのルールを決める住民投票が行われることになった。",
+      "規制を強めれば、不便にはなるが、人の判断が残る。緩めれば、暮らしは便利になるが、AIへの依存も深まる。",
+    ],
+    choices: [
+      { label: "AIの利用に、厳しい規制をかける",
+        fx: { living: -10, self: 10 }, next: "final" },
+      { label: "規制は最小限にとどめ、便利さを優先する",
+        fx: { living: 10, self: -10 }, flags: ["deregulate"], next: "final" },
+      { label: "住民で話し合い、公開のルールを一緒に作る",
+        req: s => s.bond >= 60, reqNote: "つながり 60以上",
+        fx: { living: 5, self: 10, bond: 10 }, next: "final" },
+    ],
+  },
+  final: {
+    date: "2050年 ― それから",
+    text: [
+      "あれから、三年が過ぎた。ミオは、いまも枕元で朝の予定を告げている。",
+      "あなたの暮らしは、どんなかたちになっただろう。",
+    ],
+    next: s => {
+      if (s.bond >= 65 && s.self >= 60 && s.living >= 45) return "end_community";
+      if (s.self >= 65 && s.living >= 55) return "end_creator";
+      if (s.living >= 60 && s.bond >= 55 && s.self >= 55) return "end_harmony";
+      if (s.flags.includes("allshare") && s.self < 45) return "end_watched";
+      if (s.self <= 35) return "end_dependent";
+      if (s.bond <= 35) return "end_lonely";
+      if (s.living <= 35) return "end_hard";
+      return "end_plain";
+    },
+  },
+  end_community: {
+    date: "結末(ハッピー)", end: true, title: "ひらかれた町 ― つながる未来",
+    text: [
+      "AIは、人と人を結ぶ道具になった。近所の集まり、世代をこえた学び、助け合い。町には、顔の見える関係が戻ってきた。",
+      "便利さに頼りながらも、大事なことは話し合って決める。それが、この町の習慣になった。",
+    ],
+  },
+  end_creator: {
+    date: "結末(ハッピー)", end: true, title: "創る人 ― AIとともに",
+    text: [
+      "AIが定型の仕事を引き受けたぶん、あなたは、自分で考え、作り、試す時間を手に入れた。",
+      "AIは、あなたの道具であり、よき相棒だ。使うのは、いつも自分だ。",
+    ],
+  },
+  end_harmony: {
+    date: "結末(ハッピー)", end: true, title: "共生 ― ほどよい距離",
+    text: [
+      "暮らしは安定し、人とのつながりも、自分で決める力も、損なわれなかった。",
+      "AIに頼りすぎず、遠ざけすぎず。その「ほどよい距離」が、あなたの暮らしの形になった。",
+    ],
+  },
+  end_plain: {
+    date: "結末", end: true, title: "ふつうの未来 ― 変わるもの、変わらないもの",
+    text: [
+      "大きな成功も、大きな失敗もない。AIのおかげで便利になった部分と、なんとなく失ったものが、静かに混じり合っている。",
+      "この先を、もう少し良くする選択肢は、まだ残っている。",
+    ],
+  },
+  end_dependent: {
+    date: "結末(バッド)", end: true, title: "おまかせの日々 ― 考えなくなった人",
+    text: [
+      "何を食べるか、誰に会うか、どう働くか。気がつけば、すべてをAIが決めていた。楽ではある。",
+      "けれど、AIが止まったとき、自分が何をしたいのか、もう分からなくなっていた。",
+    ],
+  },
+  end_lonely: {
+    date: "結末(バッド)", end: true, title: "静かな部屋 ― 孤立した暮らし",
+    text: [
+      "ミオは、いつでも話し相手になってくれる。だが、画面の外で、あなたに声をかける人は、いつのまにかいなくなっていた。",
+      "便利な部屋の中で、静けさだけが、少しずつ重くなっていく。",
+    ],
+  },
+  end_hard: {
+    date: "結末(バッド)", end: true, title: "取り残された人 ― 広がる格差",
+    text: [
+      "仕事はAIに置き換わり、新しい働き口には、うまく移れなかった。暮らしは、じわじわと苦しくなっていく。",
+      "社会の変化に、一人で向き合うのは、あまりに重かった。",
+    ],
+  },
+  end_watched: {
+    date: "結末(バッド)", end: true, title: "見られている暮らし ― 監視される未来",
+    text: [
+      "すべてを共有した記録は、いつのまにか、あなたの行動を縛るものになった。働き方、買い物、交友関係。すべてが点数として評価される。",
+      "便利さを選んだはずが、気づけば、自由の方を手放していた。",
+    ],
+  },
+};
+
 // ===== 状態 =====
 function initState(sc) {
   const st = { flags: [] };
@@ -413,6 +598,19 @@ const SCENARIOS = [
     ],
     failIf: s => s.oil <= 0 ? "end_stall" : null,
     story: PH_STORY,
+  },
+  {
+    id: "ai",
+    title: "AIと暮らす未来",
+    sub: "2045年 ― AIが進化した世界で、暮らしをどう選ぶか",
+    blurb: "仕事、データ、人づきあい、子どもの学び。小さな選択が、ハッピーにもバッドにもつながる。結末は8種類。",
+    stats: [
+      { key: "living", label: "暮らし", init: 50, min: 0, max: 100 },
+      { key: "bond", label: "つながり", init: 50, min: 0, max: 100 },
+      { key: "self", label: "自律", init: 50, min: 0, max: 100 },
+    ],
+    failIf: s => s.self <= 10 ? "end_dependent" : s.bond <= 10 ? "end_lonely" : s.living <= 10 ? "end_hard" : null,
+    story: AI_STORY,
   },
 ];
 
