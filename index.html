@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>赤い盾の伝令</title>
+<title>歴史の分かれ道</title>
 <style>
   :root {
     --bg: #1a1411; --paper: #2a211b; --ink: #f0e6d2; --dim: #a8987f;
@@ -39,51 +39,18 @@
 </head>
 <body>
 <div id="game">
-  <h1>赤い盾の伝令</h1>
-  <div id="status">
-    <div class="stat">資本<b id="s-capital">-</b></div>
-    <div class="stat">情報網<b id="s-info">-</b></div>
-    <div class="stat">信用<b id="s-credit">-</b></div>
-  </div>
+  <h1>歴史の分かれ道</h1>
+  <div id="status"></div>
   <div id="date"></div>
   <div id="box"></div>
   <div id="delta"></div>
   <div id="choices"></div>
-  <div id="foot">史実を題材にしたフィクションです。細部には後世の逸話や脚色を含みます。</div>
+  <div id="foot">史実を題材にしたフィクションです。指標や結末はゲーム用の単純化で、後世の逸話や脚色を含みます。</div>
 </div>
 
 <script>
-// ===== 状態 =====
-function initState() {
-  return { capital: 100, info: 0, credit: 30, flags: [] };
-}
-
-// 選択の効果を適用して、変化量(delta)を返す。
-function applyChoice(state, choice) {
-  const fx = typeof choice.fx === "function" ? choice.fx(state) : (choice.fx || {});
-  const delta = { capital: fx.capital || 0, info: fx.info || 0, credit: fx.credit || 0 };
-  state.capital += delta.capital;
-  const infoBefore = state.info, creditBefore = state.credit;
-  state.info = Math.max(0, Math.min(5, state.info + delta.info));
-  state.credit = Math.max(0, Math.min(100, state.credit + delta.credit));
-  delta.info = state.info - infoBefore;
-  delta.credit = state.credit - creditBefore;
-  for (const f of (choice.flags || [])) if (!state.flags.includes(f)) state.flags.push(f);
-  return delta;
-}
-
-function resolveNext(state, next) {
-  return typeof next === "function" ? next(state) : next;
-}
-
-function isReady(state, choice) {
-  return !choice.req || choice.req(state);
-}
-
-// ===== 物語 =====
-// 各ノード: date, text[], choices[]({label, fx, flags, req, reqNote, next}) または next(続ける)。
-// end:true のノードは結末。 資本が0以下になったら、どこからでも破産に移る。
-const STORY = {
+// ===== シナリオ本文: ロスチャイルド =====
+const ROTH_STORY = {
   intro: {
     date: "1815年3月 ロンドン",
     text: [
@@ -225,22 +192,263 @@ const STORY = {
   },
 };
 
+// ===== シナリオ本文: 開戦前夜 =====
+const PH_STORY = {
+  intro: {
+    date: "1941年7月 東京",
+    text: [
+      "あなたは海軍軍令部に勤める、若い参謀の一人だ(架空の人物)。机に積まれた報告書は、どれも同じことを告げている。",
+      "日本軍が南部仏印に進駐したのを受け、アメリカ、イギリス、オランダは日本の在外資産を凍結し、石油の輸出を止めた。国内の石油は、ほとんどを輸入に頼っている。備蓄は、使えば減る一方だ。",
+      "<span class='note'>(以降、石油・外交の余地・開戦論の勢いは、ゲーム用に単純化した指標。史実の戦争は、後に日本とアジア各地の多くの人々に、計り知れない犠牲をもたらした)</span>",
+      "あなたの仕事は、上層部に意見を出すことだ。決める権限はない。それでも、意見の一つひとつが、積み重なって道を作っていく。",
+    ],
+    next: "sept",
+  },
+  sept: {
+    date: "1941年9月 御前会議",
+    text: [
+      "御前会議で、方針が決まった。外交交渉を続けながら、同時に戦争の準備も進める。十月上旬になっても交渉がまとまらなければ、開戦を決意する、というものだ。",
+      "近衛首相は、アメリカ大統領との直接会談を望んでいる。だが、アメリカ側は、事前の合意なしには応じない構えだ。",
+      "あなたの部署でも、意見が割れている。",
+    ],
+    choices: [
+      { label: "外交を優先すべきだと、はっきり意見書に書く",
+        fx: { diplo: 1, war: 5 }, flags: ["voiced"], next: "oct" },
+      { label: "方針は上が決めること。部署の仕事を淡々と進める",
+        fx: {}, next: "oct" },
+      { label: "期限を考えれば、準備を急ぐべきだ。演習と燃料の確保を進める",
+        fx: { oil: -2, war: 15 }, flags: ["hurried"], next: "oct" },
+    ],
+  },
+  oct: {
+    date: "1941年10月 東京",
+    text: [
+      "十月上旬を過ぎても、交渉はまとまらない。中国からの撤兵をめぐって、陸軍と外務省の意見は食い違ったままだ。",
+      "十月十八日、近衛内閣は総辞職し、東條内閣が成立した。方針は「白紙還元」、つまり、一度すべてを見直す、と告げられた。",
+      "あなたは、中国からの撤兵を含めた譲歩案をどう見るか、問われた。",
+    ],
+    choices: [
+      { label: "撤兵を含む譲歩案を支持する。戦争を避けられるなら、その価値はある",
+        fx: { diplo: 1, war: 5 }, flags: ["concession"], next: "nov" },
+      { label: "譲歩は国の威信に関わる。反対する",
+        fx: { diplo: -1, war: 10 }, next: "nov" },
+      { label: "意見は述べず、上の判断を待つ",
+        fx: {}, next: "nov" },
+    ],
+  },
+  nov: {
+    date: "1941年11月 御前会議",
+    text: [
+      "十一月の御前会議では、二つの交渉案が決まった。条件の大きい「甲案」と、暫定的な「乙案」だ。交渉の期限は、十二月初めと定められた。",
+      "同時に、準備も進んでいる。海軍の機動部隊は、千島の単冠湾に集まり始めた。",
+      "あなたは、最後の局面でどこに力を注ぐか。",
+    ],
+    choices: [
+      { label: "暫定的な「乙案」の成立を、あらゆる手で後押しする",
+        req: s => s.diplo >= 2, reqNote: "外交の余地 2以上",
+        fx: { diplo: 1, war: -10 }, flags: ["modus"], next: "hull" },
+      { label: "作戦準備の最終確認を優先する。燃料と補給を整える",
+        fx: { oil: -3, war: 10 }, flags: ["prepared"], next: "hull" },
+      { label: "どちらにも深入りしない",
+        fx: {}, next: "hull" },
+    ],
+  },
+  hull: {
+    date: "1941年11月26日(米国時間) ワシントン",
+    text: [
+      "アメリカから、交渉への回答が届いた。のちに「ハル・ノート」と呼ばれる文書だ。日本には、中国などからの全面的な撤退を求める内容に見えた。",
+      "日本側では、これを事実上の最後通告と受け取る声が強い。一方で、まだ交渉を続ける余地を探す人もいる。",
+      "機動部隊は、すでに千島を出ている。ただし、命令が最終的に確定するのは十二月初めだ。",
+    ],
+    choices: [
+      { label: "交渉の継続を求め、新たな提案を上に強く具申する",
+        req: s => s.diplo >= 4 && s.war <= 50, reqNote: "外交の余地 4以上、開戦論の勢い 50以下",
+        fx: { diplo: 1, war: -10 }, flags: ["lastchance"], next: "end_peace" },
+      { label: "計画を進める。いまさら引き返せる状況ではない",
+        fx: { war: 20 }, next: "route" },
+      { label: "意見は述べず、命令どおりに計画を進める",
+        fx: { war: 10 }, next: "route" },
+    ],
+  },
+  route: {
+    date: "1941年11月末 北太平洋",
+    text: [
+      "機動部隊の航路について、最後の確認が求められた。",
+      "人目につきにくい北方の航路は、荒天と洋上での給油が難しい。南寄りの航路は、より平穏だが、他国の船に見つかる恐れが高い。",
+      "どちらも、燃料を大きく消費する。",
+    ],
+    choices: [
+      { label: "北方航路を採る。見つかりにくさを優先する",
+        fx: { oil: -3 }, flags: ["north"], next: "dec" },
+      { label: "南寄りの航路を採る。燃料と安全を優先する",
+        fx: { oil: -2 }, flags: ["south"], next: "dec" },
+    ],
+  },
+  dec: {
+    date: "1941年12月 東京",
+    text: [
+      "十二月一日の御前会議で、開戦が正式に決まった。",
+      "残る課題は、国際法上の通告だ。ワシントンの日本大使館は、本国から長い電報を受け取り、それを清書して米国政府に手渡す手はずだった。",
+      "<span class='note'>(史実では、この通告が大使館の作業の遅れによって、攻撃の開始より後になってしまった。これを「騙し討ち」とする声が、のちにアメリカで広がった)</span>",
+      "あなたは、通告の扱いについて意見を求められた。",
+    ],
+    choices: [
+      { label: "通告が攻撃の前に確実に届くよう、段取りと人員の手当てを強く求める",
+        flags: ["notified"], next: "resolve" },
+      { label: "秘匿を最優先する。通告は、従来のやり方に任せる",
+        next: "resolve" },
+    ],
+  },
+  resolve: {
+    date: "1941年12月7日(ハワイ時間)",
+    text: [
+      s => s.flags.includes("north")
+        ? "北方の荒れた海を越えて、機動部隊は目的地に近づいた。"
+        : "南寄りの航路を取った機動部隊は、目的地に近づいた。",
+      "あなたは、東京の机で、報告の電報を待っている。",
+    ],
+    next: s => s.flags.includes("notified") ? "end_war_notified" : "end_war_surprise",
+  },
+  end_peace: {
+    date: "結末", end: true, title: "もしも ― 開戦回避への道",
+    text: [
+      "<span class='note'>(これは史実ではない。「もしも」の物語)</span>",
+      "あなたの具申は上層部で取り上げられ、交渉は期限の後も続くことになった。機動部隊は、命令を受けて引き返す。",
+      "戦争を避けられる保証は、どこにもない。それでも、まだ話し合いの席が残っている。その事実が、何より大きかった。",
+    ],
+  },
+  end_war_notified: {
+    date: "結末", end: true, title: "開戦 ― 通告は間に合ったが",
+    text: [
+      "通告は、攻撃の前に届いた。国際法の手続きは、守られた。",
+      "それでも、戦争は始まった。国力の差は、手続きの正しさで埋まるものではない。生産力、石油、艦船。数字で見れば、長い戦いの先は明らかだった。",
+      "史実では、この戦争は1945年まで続いた。日本と、アジア・太平洋の各地で、数え切れない人々の命が失われた。",
+    ],
+  },
+  end_war_surprise: {
+    date: "結末", end: true, title: "開戦 ― 史実の道",
+    text: [
+      "通告は、攻撃より後になった。アメリカ国内では「騙し討ち」への怒りが、世論を大きく一つにまとめた。",
+      "史実では、この戦争は1945年まで続いた。日本と、アジア・太平洋の各地で、数え切れない人々の命が失われた。",
+      "別の選択があり得たのか。この物語は、その問いを残して終わる。",
+    ],
+  },
+  end_stall: {
+    date: "結末", end: true, title: "燃料の枯渇 ― 動けない艦隊",
+    text: [
+      "備蓄は底をついた。艦隊を動かすための燃料が、もうない。",
+      "準備に力を入れすぎた結果、計画は中止になり、国はさらに追い詰められた。",
+      "石油の問題は、力で解決できる種類のものではなかったのだ。",
+    ],
+  },
+};
+
+
+// ===== 状態 =====
+function initState(sc) {
+  const st = { flags: [] };
+  for (const d of sc.stats) st[d.key] = d.init;
+  return st;
+}
+
+// 選択の効果を適用して、変化量(delta)を返す。
+function applyChoice(state, choice, sc) {
+  const fx = typeof choice.fx === "function" ? choice.fx(state) : (choice.fx || {});
+  const delta = {};
+  for (const d of sc.stats) {
+    const before = state[d.key];
+    let v = before + (fx[d.key] || 0);
+    if (d.min !== undefined) v = Math.max(d.min, v);
+    if (d.max !== undefined) v = Math.min(d.max, v);
+    state[d.key] = v;
+    delta[d.key] = v - before;
+  }
+  for (const f of (choice.flags || [])) if (!state.flags.includes(f)) state.flags.push(f);
+  return delta;
+}
+
+function resolveNext(state, next) {
+  return typeof next === "function" ? next(state) : next;
+}
+
+function isReady(state, choice) {
+  return !choice.req || choice.req(state);
+}
+
+// 行き先を決める。失敗条件(failIf)に当たったら結末へ移る。
+function nextNode(sc, state, id) {
+  if (!sc.story[id].end && sc.failIf) {
+    const f = sc.failIf(state);
+    if (f) return f;
+  }
+  return id;
+}
+
+// ===== シナリオ =====
+// 各ノード: date, text[], choices[]({label, fx, flags, req, reqNote, next}) または next(続ける)。
+// end:true のノードは結末。
+const SCENARIOS = [
+  {
+    id: "rothschild",
+    title: "赤い盾の伝令",
+    sub: "1815年 ロンドン ― ワーテルローの報をめぐって",
+    blurb: "ロンドンの銀行家ネイサン・ロスチャイルドとして、ナポレオン戦争の最終局面で、情報と信用を武器に判断する。",
+    stats: [
+      { key: "capital", label: "資本", init: 100 },
+      { key: "info", label: "情報網", init: 0, min: 0, max: 5 },
+      { key: "credit", label: "信用", init: 30, min: 0, max: 100 },
+    ],
+    failIf: s => s.capital <= 0 ? "end_bad" : null,
+    story: ROTH_STORY,
+  },
+  {
+    id: "pearl",
+    title: "開戦前夜",
+    sub: "1941年 東京 ― 真珠湾攻撃にいたる数か月",
+    blurb: "海軍軍令部の若い参謀(架空)として、石油禁輸から開戦までの数か月、意見を述べる立場で道を選ぶ。史実の重い題材を扱う。",
+    stats: [
+      { key: "oil", label: "石油備蓄", init: 8, min: 0 },
+      { key: "diplo", label: "外交の余地", init: 2, min: 0, max: 5 },
+      { key: "war", label: "開戦論の勢い", init: 40, min: 0, max: 100 },
+    ],
+    failIf: s => s.oil <= 0 ? "end_stall" : null,
+    story: PH_STORY,
+  },
+];
+
 // ===== 進行(ブラウザ側) =====
-let state, current, lastDelta;
+let sc, state, current, lastDelta;
 
 function fmtDelta(d) {
   const parts = [];
-  if (d.capital) parts.push("資本 " + (d.capital > 0 ? "+" : "") + d.capital);
-  if (d.info) parts.push("情報網 " + (d.info > 0 ? "+" : "") + d.info);
-  if (d.credit) parts.push("信用 " + (d.credit > 0 ? "+" : "") + d.credit);
+  for (const s of sc.stats) {
+    const v = d[s.key];
+    if (v) parts.push(s.label + " " + (v > 0 ? "+" : "") + v);
+  }
   return parts.join("  /  ");
 }
 
+function renderSelect() {
+  sc = null;
+  document.getElementById("status").innerHTML = "";
+  document.getElementById("date").textContent = "シナリオを選んでください";
+  document.getElementById("delta").textContent = "";
+  document.getElementById("box").innerHTML =
+    "<p>歴史の分かれ道に立つ、一人用の物語です。選択によって、結末が変わります。</p>";
+  const ch = document.getElementById("choices");
+  ch.innerHTML = "";
+  for (const s of SCENARIOS) {
+    const b = document.createElement("button");
+    b.innerHTML = "<b>" + s.title + "</b><span class='req'>" + s.sub + "</span><span class='req'>" + s.blurb + "</span>";
+    b.onclick = () => start(s);
+    ch.appendChild(b);
+  }
+}
+
 function render() {
-  const node = STORY[current];
-  document.getElementById("s-capital").textContent = state.capital;
-  document.getElementById("s-info").textContent = state.info;
-  document.getElementById("s-credit").textContent = state.credit;
+  const node = sc.story[current];
+  document.getElementById("status").innerHTML = sc.stats.map(d =>
+    "<div class='stat'>" + d.label + "<b>" + state[d.key] + "</b></div>").join("");
   document.getElementById("date").textContent = node.date;
   document.getElementById("delta").textContent = lastDelta ? fmtDelta(lastDelta) : "";
   const box = document.getElementById("box");
@@ -251,8 +459,8 @@ function render() {
   ch.innerHTML = "";
   if (node.end) {
     const b = document.createElement("button");
-    b.className = "cont"; b.textContent = "もう一度はじめから";
-    b.onclick = start; ch.appendChild(b);
+    b.className = "cont"; b.textContent = "シナリオ選択へ戻る";
+    b.onclick = renderSelect; ch.appendChild(b);
     return;
   }
   if (node.choices) {
@@ -273,7 +481,7 @@ function render() {
     b.className = "cont"; b.textContent = "つづく ▶";
     b.onclick = () => {
       lastDelta = null;
-      if (node.bonus) lastDelta = applyChoice(state, { fx: node.bonus(state) });
+      if (node.bonus) lastDelta = applyChoice(state, { fx: node.bonus(state) }, sc);
       go(resolveNext(state, node.next));
     };
     ch.appendChild(b);
@@ -281,20 +489,20 @@ function render() {
 }
 
 function go(id) {
-  current = state.capital <= 0 && !STORY[id].end ? "end_bad" : id;
+  current = nextNode(sc, state, id);
   render();
 }
 
 function choose(c) {
-  lastDelta = applyChoice(state, c);
+  lastDelta = applyChoice(state, c, sc);
   go(resolveNext(state, c.next));
 }
 
-function start() {
-  state = initState(); lastDelta = null; current = "intro"; render();
+function start(s) {
+  sc = s; state = initState(sc); lastDelta = null; current = "intro"; render();
 }
 
-if (typeof document !== "undefined") start();
+if (typeof document !== "undefined") renderSelect();
 </script>
 </body>
 </html>
