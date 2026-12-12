@@ -3,16 +3,298 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dc2026</title>
+<title>赤い盾の伝令</title>
 <style>
-  body { margin:0; background:#111; color:#eee; font-family:sans-serif;
-         display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  :root {
+    --bg: #1a1411; --paper: #2a211b; --ink: #f0e6d2; --dim: #a8987f;
+    --red: #b3322a; --gold: #d4a94a; --line: #4a3a2c;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+         min-height:100vh; display:flex; justify-content:center; }
+  #game { width:100%; max-width:720px; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  h1 { margin:4px 0 0; font-size:20px; letter-spacing:.2em; color:var(--gold); text-align:center; }
+  #status { display:flex; gap:8px; }
+  .stat { flex:1; background:var(--paper); border:1px solid var(--line); border-radius:6px;
+          padding:6px 8px; text-align:center; font-size:13px; color:var(--dim); }
+  .stat b { display:block; font-size:20px; color:var(--ink); }
+  #date { color:var(--gold); font-size:14px; letter-spacing:.1em; }
+  #delta { min-height:1.4em; font-size:13px; color:var(--gold); }
+  #box { background:var(--paper); border:1px solid var(--line); border-left:4px solid var(--red);
+         border-radius:6px; padding:16px; line-height:1.9; font-size:16px; min-height:220px; }
+  #box p { margin:0 0 .9em; }
+  #box p:last-child { margin-bottom:0; }
+  .note { color:var(--dim); font-size:13px; }
+  #choices { display:flex; flex-direction:column; gap:8px; }
+  button { font:inherit; color:var(--ink); background:#3a2c22; border:1px solid var(--gold);
+           border-radius:6px; padding:12px 14px; text-align:left; cursor:pointer; }
+  button:hover:not(:disabled) { background:#4d3a2c; }
+  button:disabled { opacity:.4; cursor:not-allowed; border-color:var(--line); }
+  button.cont { text-align:center; border-color:var(--red); }
+  .ending-title { font-size:22px; color:var(--gold); text-align:center; letter-spacing:.15em; margin:0 0 .6em; }
+  .req { display:block; font-size:12px; color:var(--dim); margin-top:2px; }
+  #foot { font-size:11px; color:var(--dim); text-align:center; margin-top:auto; padding-top:8px; }
 </style>
 </head>
 <body>
-<main><h1>dc2026</h1><p>テストページ(準備中)</p><p id="t">JS: 未実行</p></main>
+<div id="game">
+  <h1>赤い盾の伝令</h1>
+  <div id="status">
+    <div class="stat">資本<b id="s-capital">-</b></div>
+    <div class="stat">情報網<b id="s-info">-</b></div>
+    <div class="stat">信用<b id="s-credit">-</b></div>
+  </div>
+  <div id="date"></div>
+  <div id="box"></div>
+  <div id="delta"></div>
+  <div id="choices"></div>
+  <div id="foot">史実を題材にしたフィクションです。細部には後世の逸話や脚色を含みます。</div>
+</div>
+
 <script>
-document.getElementById("t").textContent="JS: 動作OK "+new Date().toLocaleString("ja-JP");
+// ===== 状態 =====
+function initState() {
+  return { capital: 100, info: 0, credit: 30, flags: [] };
+}
+
+// 選択の効果を適用して、変化量(delta)を返す。
+function applyChoice(state, choice) {
+  const fx = typeof choice.fx === "function" ? choice.fx(state) : (choice.fx || {});
+  const delta = { capital: fx.capital || 0, info: fx.info || 0, credit: fx.credit || 0 };
+  state.capital += delta.capital;
+  const infoBefore = state.info, creditBefore = state.credit;
+  state.info = Math.max(0, Math.min(5, state.info + delta.info));
+  state.credit = Math.max(0, Math.min(100, state.credit + delta.credit));
+  delta.info = state.info - infoBefore;
+  delta.credit = state.credit - creditBefore;
+  for (const f of (choice.flags || [])) if (!state.flags.includes(f)) state.flags.push(f);
+  return delta;
+}
+
+function resolveNext(state, next) {
+  return typeof next === "function" ? next(state) : next;
+}
+
+function isReady(state, choice) {
+  return !choice.req || choice.req(state);
+}
+
+// ===== 物語 =====
+// 各ノード: date, text[], choices[]({label, fx, flags, req, reqNote, next}) または next(続ける)。
+// end:true のノードは結末。 資本が0以下になったら、どこからでも破産に移る。
+const STORY = {
+  intro: {
+    date: "1815年3月 ロンドン",
+    text: [
+      "あなたはネイサン・ロスチャイルド。フランクフルトの商家に生まれ、いまはロンドンで銀行業を営んでいる。五人兄弟は、フランクフルト、ウィーン、パリ、ナポリ、そしてロンドンに散り、手紙と伝令でつながっている。",
+      "その朝、取引所に衝撃が走った。エルバ島に流されていたナポレオンが島を脱出し、パリへ向かっているという。",
+      "戦争が再び始まるのか。公債の値は揺れ、人々は互いの顔色をうかがっている。<span class='note'>(百日天下の始まり)</span>",
+    ],
+    next: "march",
+  },
+  march: {
+    date: "1815年3月 取引所",
+    text: [
+      "コンソル公債(イギリス政府の国債)は、朝から値を下げている。",
+      "兄弟からの手紙が届くまでには、まだ数日かかる。いま手元にあるのは、噂話と自分の判断だけだ。",
+      "さて、どうする。",
+    ],
+    choices: [
+      { label: "兄弟たちに連絡を密にする。伝令の馬と船を増やす",
+        fx: { capital: -10, info: 2 }, flags: ["network"], next: "april" },
+      { label: "値下がりが怖い。公債をいったん売って現金を確保する",
+        fx: { capital: 5 }, flags: ["sold"], next: "april" },
+      { label: "動かずに様子を見る",
+        fx: {}, next: "april" },
+    ],
+  },
+  april: {
+    date: "1815年4月 ロンドン",
+    text: [
+      "イギリス政府は、ウェリントン公の軍に支払う資金を、大陸でどう工面するか頭を悩ませている。軍には、現地で使える金貨や銀貨が必要だ。",
+      "金塊を集め、兄弟たちの拠点を通じて大陸へ送れば、政府の信用は得られる。だが、集めて運ぶには元手と手間がかかる。",
+    ],
+    choices: [
+      { label: "金塊を買い集め、自分たちの手で大陸へ送る",
+        fx: { capital: -20, credit: 25 }, flags: ["gold"], next: "may" },
+      { label: "兄弟たちの拠点と分担して送る(情報網が必要)",
+        req: s => s.info >= 2, reqNote: "情報網 2以上",
+        fx: { capital: -10, credit: 20, info: 1 }, flags: ["gold", "shared"], next: "may" },
+      { label: "政府の依頼は断り、手元の商売を優先する",
+        fx: { capital: 10, credit: -20 }, next: "may" },
+    ],
+  },
+  may: {
+    date: "1815年5月 取引所",
+    text: [
+      "パリに戻ったナポレオンは、軍を再び集めている。同盟国の軍も動き始めた。",
+      "取引所では「ナポレオンが勝つ」「いや、すぐ敗れる」と、噂が毎日入れ替わる。そのたびに公債の値が上下する。",
+      "<span class='note'>(噂で値が動く局面。冷静でいられるかどうかが問われる)</span>",
+    ],
+    choices: [
+      { label: "噂で安くなった公債を買い増す。戦争は長引かないと見る",
+        fx: { capital: -15 }, flags: ["bought"], next: "june17" },
+      { label: "手を出さず、本当の情報が入るまで待つ",
+        fx: {}, next: "june17" },
+      { label: "戦況が悪くなる前に、持ち高を減らす",
+        fx: { capital: 5 }, flags: ["sold"], next: "june17" },
+    ],
+  },
+  june17: {
+    date: "1815年6月17日 ブリュッセル近郊",
+    text: [
+      "ベルギーのワーテルロー近くに、両軍が集結している。決戦は目前だ。",
+      "ロンドンの誰もが、結果を知りたがっている。だが、戦場からロンドンまでは、船と馬を乗り継いで、どうしても数日かかる。",
+      "この数日の差が、勝負を分ける。",
+    ],
+    choices: [
+      { label: "腕の立つ伝令を戦場近くに待機させ、港で船を用意させる",
+        fx: { capital: -10, info: 2 }, flags: ["courier"], next: "june21" },
+      { label: "通常の連絡網にまかせる",
+        fx: {}, next: "june21" },
+    ],
+  },
+  june21: {
+    date: "1815年6月21日 ロンドン",
+    text: [
+      "<span class='note'>(ここから先は、後世に広まった有名な「逸話」を下敷きにしている。細部は諸説あり、誇張も多いとされる)</span>",
+      s => s.flags.includes("courier") || s.info >= 3
+        ? "ウェリントン公の勝利。その一報を、他の誰よりも早く、あなたは手にした。政府に正式な知らせが届くのは、まだ先だ。"
+        : "取引所に、戦いの結果がまだ確かでないという噂が流れている。あなたの手元にも、決定的な知らせはない。",
+      "この一報を、どう使うか。",
+    ],
+    choices: [
+      { label: "いち早く政府に報告する。信用を第一にする",
+        fx: { capital: 10, credit: 30 }, next: "final" },
+      { label: "静かに、少しずつ公債を買い進める",
+        fx: s => (s.flags.includes("courier") || s.info >= 3)
+              ? { capital: 60, credit: -5 }
+              : { capital: 10, credit: 0 },
+        next: "final" },
+      { label: "逆に売るふりをして市場を惑わし、安くなったところで一気に買う",
+        fx: s => (s.flags.includes("courier") || s.info >= 3)
+              ? { capital: 80, credit: -25 }
+              : { capital: -40, credit: -25 },
+        next: "final" },
+    ],
+  },
+  final: {
+    date: "1815年6月 そのあと",
+    text: [
+      s => s.flags.includes("bought")
+        ? "五月に買い増した公債が、勝利の報とともに値を戻した。"
+        : "市場は落ち着きを取り戻していった。",
+      "戦いは終わり、ヨーロッパには新しい時代が来る。兄弟たちの手紙の束が、また机に積まれていく。",
+    ],
+    next: s => {
+      if (s.capital >= 150 && s.credit >= 50) return "end_great";
+      if (s.capital >= 110) return "end_good";
+      if (s.capital >= 70) return "end_even";
+      return "end_bad";
+    },
+    bonus: s => s.flags.includes("bought") ? { capital: 40 } : {},
+  },
+  end_great: {
+    date: "結末", end: true, title: "大成功 ― 赤い盾の名",
+    text: [
+      "資本は大きく伸び、政府からの信用も厚い。「ロスチャイルド」の名は、金貨と同じように、どこでも通用するようになった。",
+      "あなたは、手紙と伝令が編む網の力を、身をもって知った。次の時代の主役になる準備は、もうできている。",
+    ],
+  },
+  end_good: {
+    date: "結末", end: true, title: "成功 ― 確かな足場",
+    text: [
+      "利益を出し、事業の足場はしっかりと固まった。信用の積み上げでは満点とまではいかないが、五人兄弟の網は、これからさらに強くなるだろう。",
+      "別の選択をしていたら、もっと遠くまで行けたかもしれない。",
+    ],
+  },
+  end_even: {
+    date: "結末", end: true, title: "現状維持 ― 嵐をやり過ごして",
+    text: [
+      "大きな利益も、大きな損失もない。混乱の中を無事に切り抜けたと言えば、そのとおりだ。",
+      "ただ、あの数日に何かを賭けていたなら、結末は違っただろう。",
+    ],
+  },
+  end_bad: {
+    date: "結末", end: true, title: "破産 ― 読み違い",
+    text: [
+      "資本は尽きかけ、あるいは信用を失った。市場は、判断を誤った者に容赦しない。",
+      "情報の速さは武器になる。だが、それを持たずに賭ければ、ただの博打だ。もう一度、やり直そう。",
+    ],
+  },
+};
+
+// ===== 進行(ブラウザ側) =====
+let state, current, lastDelta;
+
+function fmtDelta(d) {
+  const parts = [];
+  if (d.capital) parts.push("資本 " + (d.capital > 0 ? "+" : "") + d.capital);
+  if (d.info) parts.push("情報網 " + (d.info > 0 ? "+" : "") + d.info);
+  if (d.credit) parts.push("信用 " + (d.credit > 0 ? "+" : "") + d.credit);
+  return parts.join("  /  ");
+}
+
+function render() {
+  const node = STORY[current];
+  document.getElementById("s-capital").textContent = state.capital;
+  document.getElementById("s-info").textContent = state.info;
+  document.getElementById("s-credit").textContent = state.credit;
+  document.getElementById("date").textContent = node.date;
+  document.getElementById("delta").textContent = lastDelta ? fmtDelta(lastDelta) : "";
+  const box = document.getElementById("box");
+  const paras = node.text.map(t => typeof t === "function" ? t(state) : t);
+  box.innerHTML = (node.end ? "<div class='ending-title'>" + node.title + "</div>" : "")
+    + paras.map(t => "<p>" + t + "</p>").join("");
+  const ch = document.getElementById("choices");
+  ch.innerHTML = "";
+  if (node.end) {
+    const b = document.createElement("button");
+    b.className = "cont"; b.textContent = "もう一度はじめから";
+    b.onclick = start; ch.appendChild(b);
+    return;
+  }
+  if (node.choices) {
+    for (const c of node.choices) {
+      const b = document.createElement("button");
+      b.textContent = c.label;
+      if (!isReady(state, c)) {
+        b.disabled = true;
+        const r = document.createElement("span");
+        r.className = "req"; r.textContent = "条件: " + (c.reqNote || "");
+        b.appendChild(r);
+      }
+      b.onclick = () => choose(c);
+      ch.appendChild(b);
+    }
+  } else {
+    const b = document.createElement("button");
+    b.className = "cont"; b.textContent = "つづく ▶";
+    b.onclick = () => {
+      lastDelta = null;
+      if (node.bonus) lastDelta = applyChoice(state, { fx: node.bonus(state) });
+      go(resolveNext(state, node.next));
+    };
+    ch.appendChild(b);
+  }
+}
+
+function go(id) {
+  current = state.capital <= 0 && !STORY[id].end ? "end_bad" : id;
+  render();
+}
+
+function choose(c) {
+  lastDelta = applyChoice(state, c);
+  go(resolveNext(state, c.next));
+}
+
+function start() {
+  state = initState(); lastDelta = null; current = "intro"; render();
+}
+
+if (typeof document !== "undefined") start();
 </script>
 </body>
 </html>
